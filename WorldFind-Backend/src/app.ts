@@ -23,8 +23,20 @@ import { NotFoundError } from './utils/errors';
 export const createApp = (): Express => {
   const app = express();
 
-  // Security Headers
-  app.use(helmet());
+  // Security Headers with customized CSP allowing Alpine.js CDN and inline scripts
+  app.use(
+    helmet({
+      contentSecurityPolicy: {
+        directives: {
+          defaultSrc: ["'self'"],
+          scriptSrc: ["'self'", "'unsafe-inline'", "https://unpkg.com"],
+          styleSrc: ["'self'", "'unsafe-inline'"],
+          imgSrc: ["'self'", "data:", "https:"],
+          connectSrc: ["'self'", "https:"],
+        },
+      },
+    })
+  );
 
   // CORS Configuration
   const allowedOrigins = env.CORS_ORIGIN === '*'
