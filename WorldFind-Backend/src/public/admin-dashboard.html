@@ -96,6 +96,16 @@
             background-color: #7965AF;
         }
 
+        button.danger {
+            background-color: rgba(179, 38, 30, 0.2);
+            color: #F2B8B5;
+            border: 1px solid #B3261E;
+        }
+
+        button.danger:hover {
+            background-color: rgba(179, 38, 30, 0.4);
+        }
+
         main {
             flex: 1;
             padding: 24px;
@@ -106,7 +116,7 @@
 
         .stats-grid {
             display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
             gap: 20px;
             margin-bottom: 28px;
         }
@@ -137,6 +147,7 @@
             gap: 16px;
             border-bottom: 1px solid var(--border-color);
             margin-bottom: 24px;
+            overflow-x: auto;
         }
 
         .tab-btn {
@@ -148,6 +159,7 @@
             font-size: 14px;
             font-weight: 600;
             cursor: pointer;
+            white-space: nowrap;
         }
 
         .tab-btn.active {
@@ -231,8 +243,10 @@
             border-radius: 20px;
             padding: 24px;
             width: 100%;
-            max-width: 480px;
+            max-width: 520px;
             box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+            max-height: 90vh;
+            overflow-y: auto;
         }
 
         .form-group {
@@ -248,7 +262,7 @@
             margin-bottom: 6px;
         }
 
-        input, select {
+        input, select, textarea {
             width: 100%;
             background-color: var(--bg-color);
             border: 1px solid var(--border-color);
@@ -259,7 +273,7 @@
             outline: none;
         }
 
-        input:focus, select:focus {
+        input:focus, select:focus, textarea:focus {
             border-color: var(--primary-color);
         }
     </style>
@@ -292,6 +306,10 @@
                 <p class="value" style="color: #FFEE58;" x-text="stats.pendingOrders">0</p>
             </div>
             <div class="stat-card">
+                <p class="label">Total Products</p>
+                <p class="value" style="color: #BA86FC;" x-text="stats.totalProducts">0</p>
+            </div>
+            <div class="stat-card">
                 <p class="label">Registered Users</p>
                 <p class="value" style="color: #64B5F6;" x-text="stats.totalUsers">0</p>
             </div>
@@ -300,6 +318,7 @@
         <!-- Tabs -->
         <div class="tabs">
             <button class="tab-btn" :class="tab === 'orders' ? 'active' : ''" @click="tab = 'orders'">Customer Orders</button>
+            <button class="tab-btn" :class="tab === 'products' ? 'active' : ''" @click="tab = 'products'">Products Catalog</button>
             <button class="tab-btn" :class="tab === 'users' ? 'active' : ''" @click="tab = 'users'">Users</button>
             <button class="tab-btn" :class="tab === 'logs' ? 'active' : ''" @click="tab = 'logs'">Webhook Logs</button>
             <button class="tab-btn" :class="tab === 'health' ? 'active' : ''" @click="tab = 'health'">System Health</button>
@@ -345,6 +364,44 @@
             </div>
         </div>
 
+        <!-- Products Tab -->
+        <div class="card-container" x-show="tab === 'products'">
+            <div class="card-header">
+                <h2>Products Catalog Management</h2>
+                <div style="display: flex; gap: 8px;">
+                    <button class="primary" @click="openAddProductModal()">+ Add Product</button>
+                    <button @click="loadData()">Refresh</button>
+                </div>
+            </div>
+            <div style="overflow-x: auto;">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Product ID</th>
+                            <th>Title</th>
+                            <th>Price</th>
+                            <th>Source</th>
+                            <th>Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <template x-for="prod in products" :key="prod.id">
+                            <tr>
+                                <td style="font-family: monospace; color: #D0BCFF;" x-text="prod.id"></td>
+                                <td x-text="prod.title" style="max-width: 300px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;"></td>
+                                <td style="font-weight: 700;" x-text="'₹' + prod.priceInINR"></td>
+                                <td x-text="prod.source"></td>
+                                <td style="display: flex; gap: 8px;">
+                                    <button @click="openEditProductModal(prod)">Edit</button>
+                                    <button class="danger" @click="deleteProduct(prod.id)">Delete</button>
+                                </td>
+                            </tr>
+                        </template>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
         <!-- Users Tab -->
         <div class="card-container" x-show="tab === 'users'">
             <div class="card-header">
@@ -358,6 +415,7 @@
                             <th>User ID / UID</th>
                             <th>Email</th>
                             <th>Name</th>
+                            <th>Actions</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -366,6 +424,9 @@
                                 <td style="font-family: monospace; color: #D0BCFF;" x-text="user.uid || user.id || 'N/A'"></td>
                                 <td x-text="user.email || 'N/A'"></td>
                                 <td x-text="user.name || user.displayName || 'Customer'"></td>
+                                <td>
+                                    <button class="danger" @click="deleteUser(user.uid || user.id)">Remove User</button>
+                                </td>
                             </tr>
                         </template>
                     </tbody>
@@ -470,6 +531,40 @@
         </div>
     </div>
 
+    <!-- Add/Edit Product Modal -->
+    <div class="modal-overlay" x-show="showProductModal" style="display: none;">
+        <div class="modal-card">
+            <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--border-color); padding-bottom: 12px; margin-bottom: 16px;">
+                <h3 style="font-weight: bold; font-size: 16px;" x-text="isEditingProduct ? 'Edit Product' : 'Add Custom Product'"></h3>
+                <button @click="showProductModal = false" style="background: none; border: none; color: var(--text-muted); font-size: 20px; cursor: pointer;">&times;</button>
+            </div>
+            <div class="form-group">
+                <label>Product Title</label>
+                <input type="text" x-model="productForm.title" placeholder="Product Title" required>
+            </div>
+            <div class="form-group">
+                <label>Price (INR ₹)</label>
+                <input type="number" step="0.01" x-model="productForm.priceInINR" placeholder="749.00" required>
+            </div>
+            <div class="form-group">
+                <label>Image URL</label>
+                <input type="url" x-model="productForm.imageUrl" placeholder="https://..." required>
+            </div>
+            <div class="form-group">
+                <label>Category Name</label>
+                <input type="text" x-model="productForm.categoryName" placeholder="Electronics / Accessories">
+            </div>
+            <div class="form-group">
+                <label>Description</label>
+                <textarea x-model="productForm.description" rows="3" placeholder="Product description..."></textarea>
+            </div>
+            <div style="display: flex; gap: 12px; margin-top: 20px;">
+                <button class="primary" style="flex: 1;" @click="saveProduct()">Save Product</button>
+                <button @click="showProductModal = false">Cancel</button>
+            </div>
+        </div>
+    </div>
+
     <script>
         function adminApp() {
             return {
@@ -477,11 +572,15 @@
                 adminKeyInput: '',
                 serverStatus: 'Checking...',
                 tab: 'orders',
-                stats: { totalRevenue: 0, totalOrders: 0, pendingOrders: 0, totalUsers: 0 },
+                stats: { totalRevenue: 0, totalOrders: 0, pendingOrders: 0, totalUsers: 0, totalProducts: 0 },
                 orders: [],
                 users: [],
+                products: [],
                 logs: [],
                 selectedOrder: null,
+                showProductModal: false,
+                isEditingProduct: false,
+                productForm: { id: '', title: '', priceInINR: 0, imageUrl: '', categoryName: '', description: '' },
                 init() {
                     const savedKey = localStorage.getItem('wf_admin_key');
                     if (savedKey) {
@@ -497,10 +596,11 @@
                     const key = this.adminKeyInput;
                     const headers = { 'x-admin-key': key };
                     try {
-                        const [statsRes, ordersRes, usersRes, logsRes] = await Promise.all([
+                        const [statsRes, ordersRes, usersRes, productsRes, logsRes] = await Promise.all([
                             fetch('/api/admin/stats', { headers }),
                             fetch('/api/admin/orders', { headers }),
                             fetch('/api/admin/users', { headers }),
+                            fetch('/api/admin/products', { headers }),
                             fetch('/api/admin/logs', { headers })
                         ]);
 
@@ -513,11 +613,13 @@
                         const statsData = await statsRes.json();
                         const ordersData = await ordersRes.json();
                         const usersData = await usersRes.json();
+                        const productsData = await productsRes.json();
                         const logsData = await logsRes.json();
 
                         if (statsData.success) this.stats = statsData.data;
                         if (ordersData.success) this.orders = ordersData.data;
                         if (usersData.success) this.users = usersData.data;
+                        if (productsData.success) this.products = productsData.data;
                         if (logsData.success) this.logs = logsData.data;
 
                         this.authenticated = true;
@@ -547,6 +649,87 @@
                         }
                     } catch (e) {
                         alert('Error updating order');
+                    }
+                },
+                openAddProductModal() {
+                    this.isEditingProduct = false;
+                    this.productForm = { id: '', title: '', priceInINR: 499, imageUrl: '', categoryName: 'General', description: '' };
+                    this.showProductModal = true;
+                },
+                openEditProductModal(prod) {
+                    this.isEditingProduct = true;
+                    this.productForm = {
+                        id: prod.id,
+                        title: prod.title,
+                        priceInINR: prod.priceInINR || 0,
+                        imageUrl: prod.imageUrl || '',
+                        categoryName: prod.categoryName || 'General',
+                        description: prod.description || ''
+                    };
+                    this.showProductModal = true;
+                },
+                async saveProduct() {
+                    const key = this.adminKeyInput;
+                    const url = this.isEditingProduct ? `/api/admin/products/${this.productForm.id}` : '/api/admin/products';
+                    const method = this.isEditingProduct ? 'PATCH' : 'POST';
+                    try {
+                        const res = await fetch(url, {
+                            method,
+                            headers: { 'Content-Type': 'application/json', 'x-admin-key': key },
+                            body: JSON.stringify({
+                                title: this.productForm.title,
+                                priceInINR: parseFloat(this.productForm.priceInINR),
+                                imageUrl: this.productForm.imageUrl,
+                                categoryName: this.productForm.categoryName,
+                                categoryId: this.productForm.categoryName.toLowerCase().replace(/\s+/g, '_'),
+                                description: this.productForm.description
+                            })
+                        });
+                        const data = await res.json();
+                        if (data.success) {
+                            this.showProductModal = false;
+                            await this.loadData();
+                        } else {
+                            alert(data.error?.message || 'Failed to save product');
+                        }
+                    } catch (e) {
+                        alert('Error saving product');
+                    }
+                },
+                async deleteProduct(productId) {
+                    if (!confirm('Are you sure you want to delete this product?')) return;
+                    const key = this.adminKeyInput;
+                    try {
+                        const res = await fetch(`/api/admin/products/${productId}`, {
+                            method: 'DELETE',
+                            headers: { 'x-admin-key': key }
+                        });
+                        const data = await res.json();
+                        if (data.success) {
+                            await this.loadData();
+                        } else {
+                            alert(data.error?.message || 'Failed to delete product');
+                        }
+                    } catch (e) {
+                        alert('Error deleting product');
+                    }
+                },
+                async deleteUser(userId) {
+                    if (!confirm('Are you sure you want to delete this user?')) return;
+                    const key = this.adminKeyInput;
+                    try {
+                        const res = await fetch(`/api/admin/users/${userId}`, {
+                            method: 'DELETE',
+                            headers: { 'x-admin-key': key }
+                        });
+                        const data = await res.json();
+                        if (data.success) {
+                            await this.loadData();
+                        } else {
+                            alert(data.error?.message || 'Failed to delete user');
+                        }
+                    } catch (e) {
+                        alert('Error deleting user');
                     }
                 },
                 logout() {

@@ -53,6 +53,54 @@ export class AdminController {
     }
   }
 
+  public static async deleteUser(req: AuthenticatedRequest, res: Response, next: NextFunction): Promise<void> {
+    try {
+      const userId = getStringParam(req.params.id);
+      await AdminService.deleteUser(userId);
+      res.status(200).json({ success: true, message: 'User deleted successfully.' });
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  public static async getProducts(_req: AuthenticatedRequest, res: Response, next: NextFunction): Promise<void> {
+    try {
+      const products = await AdminService.getAllProducts();
+      res.status(200).json({ success: true, data: products });
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  public static async addProduct(req: AuthenticatedRequest, res: Response, next: NextFunction): Promise<void> {
+    try {
+      const product = await AdminService.addProduct(req.body);
+      res.status(201).json({ success: true, data: product });
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  public static async updateProduct(req: AuthenticatedRequest, res: Response, next: NextFunction): Promise<void> {
+    try {
+      const productId = getStringParam(req.params.id);
+      const updated = await AdminService.updateProduct(productId, req.body);
+      res.status(200).json({ success: true, data: updated });
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  public static async deleteProduct(req: AuthenticatedRequest, res: Response, next: NextFunction): Promise<void> {
+    try {
+      const productId = getStringParam(req.params.id);
+      await AdminService.deleteProduct(productId);
+      res.status(200).json({ success: true, message: 'Product deleted successfully.' });
+    } catch (error) {
+      next(error);
+    }
+  }
+
   public static async getLogs(_req: AuthenticatedRequest, res: Response, next: NextFunction): Promise<void> {
     try {
       const logs = await AdminService.getWebhookLogs();
