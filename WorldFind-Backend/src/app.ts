@@ -23,13 +23,13 @@ import { NotFoundError } from './utils/errors';
 export const createApp = (): Express => {
   const app = express();
 
-  // Security Headers with customized CSP allowing Alpine.js CDN and inline scripts
+  // Security Headers with customized CSP allowing Alpine.js CDN, unsafe-inline, and unsafe-eval
   app.use(
     helmet({
       contentSecurityPolicy: {
         directives: {
           defaultSrc: ["'self'"],
-          scriptSrc: ["'self'", "'unsafe-inline'", "https://unpkg.com"],
+          scriptSrc: ["'self'", "'unsafe-inline'", "'unsafe-eval'", "https://unpkg.com"],
           styleSrc: ["'self'", "'unsafe-inline'"],
           imgSrc: ["'self'", "data:", "https:"],
           connectSrc: ["'self'", "https:"],
