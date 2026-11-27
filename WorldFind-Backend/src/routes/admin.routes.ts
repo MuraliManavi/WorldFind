@@ -30,5 +30,6 @@ router.get('/admin/stats', requireFirebaseAuth, requireAdminAuth, AdminControlle
 router.get('/admin/orders', requireFirebaseAuth, requireAdminAuth, AdminController.getOrders);
 router.patch('/admin/orders/:id/status', requireFirebaseAuth, requireAdminAuth, AdminController.updateOrderStatus);
 router.get('/admin/users', requireFirebaseAuth, requireAdminAuth, AdminController.getUsers);
+router.get('/admin/logs', requireFirebaseAuth, requireAdminAuth, AdminController.getLogs);
 
 export default router;

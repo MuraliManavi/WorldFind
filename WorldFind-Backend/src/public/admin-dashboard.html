@@ -301,6 +301,7 @@
         <div class="tabs">
             <button class="tab-btn" :class="tab === 'orders' ? 'active' : ''" @click="tab = 'orders'">Customer Orders</button>
             <button class="tab-btn" :class="tab === 'users' ? 'active' : ''" @click="tab = 'users'">Users</button>
+            <button class="tab-btn" :class="tab === 'logs' ? 'active' : ''" @click="tab = 'logs'">Webhook Logs</button>
             <button class="tab-btn" :class="tab === 'health' ? 'active' : ''" @click="tab = 'health'">System Health</button>
         </div>
 
@@ -348,9 +349,59 @@
         <div class="card-container" x-show="tab === 'users'">
             <div class="card-header">
                 <h2>Registered Users</h2>
+                <button class="primary" @click="loadData()">Refresh</button>
             </div>
-            <div style="padding: 24px;">
-                <p style="color: var(--text-muted); font-size: 14px;" x-text="users.length + ' registered customers on platform.'"></p>
+            <div style="overflow-x: auto;">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>User ID / UID</th>
+                            <th>Email</th>
+                            <th>Name</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <template x-for="user in users" :key="user.uid || user.id">
+                            <tr>
+                                <td style="font-family: monospace; color: #D0BCFF;" x-text="user.uid || user.id || 'N/A'"></td>
+                                <td x-text="user.email || 'N/A'"></td>
+                                <td x-text="user.name || user.displayName || 'Customer'"></td>
+                            </tr>
+                        </template>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- Webhook Logs Tab -->
+        <div class="card-container" x-show="tab === 'logs'">
+            <div class="card-header">
+                <h2>AliExpress Webhook & System Logs</h2>
+                <button class="primary" @click="loadData()">Refresh</button>
+            </div>
+            <div style="overflow-x: auto;">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Event ID</th>
+                            <th>Message Type</th>
+                            <th>Status</th>
+                            <th>Received At</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <template x-for="log in logs" :key="log.eventId">
+                            <tr>
+                                <td style="font-family: monospace; color: #D0BCFF;" x-text="log.eventId"></td>
+                                <td x-text="log.messageType"></td>
+                                <td>
+                                    <span class="status-badge status-paid" x-text="log.processingStatus"></span>
+                                </td>
+                                <td x-text="new Date(log.receivedAt).toLocaleString()"></td>
+                            </tr>
+                        </template>
+                    </tbody>
+                </table>
             </div>
         </div>
 
@@ -429,6 +480,7 @@
                 stats: { totalRevenue: 0, totalOrders: 0, pendingOrders: 0, totalUsers: 0 },
                 orders: [],
                 users: [],
+                logs: [],
                 selectedOrder: null,
                 init() {
                     const savedKey = localStorage.getItem('wf_admin_key');
@@ -445,10 +497,11 @@
                     const key = this.adminKeyInput;
                     const headers = { 'x-admin-key': key };
                     try {
-                        const [statsRes, ordersRes, usersRes] = await Promise.all([
+                        const [statsRes, ordersRes, usersRes, logsRes] = await Promise.all([
                             fetch('/api/admin/stats', { headers }),
                             fetch('/api/admin/orders', { headers }),
-                            fetch('/api/admin/users', { headers })
+                            fetch('/api/admin/users', { headers }),
+                            fetch('/api/admin/logs', { headers })
                         ]);
 
                         if (statsRes.status === 401 || statsRes.status === 403) {
@@ -460,10 +513,12 @@
                         const statsData = await statsRes.json();
                         const ordersData = await ordersRes.json();
                         const usersData = await usersRes.json();
+                        const logsData = await logsRes.json();
 
                         if (statsData.success) this.stats = statsData.data;
                         if (ordersData.success) this.orders = ordersData.data;
                         if (usersData.success) this.users = usersData.data;
+                        if (logsData.success) this.logs = logsData.data;
 
                         this.authenticated = true;
                         this.serverStatus = 'Online (Secure)';

@@ -94,4 +94,14 @@ export class AdminService {
     const snapshot = await db.collection('users').get();
     return snapshot.docs.map((doc: { data: () => unknown }) => doc.data());
   }
+
+  public static async getWebhookLogs(): Promise<any[]> {
+    const db = getFirestoreDb();
+    if (!db) {
+      return [];
+    }
+
+    const snapshot = await db.collection('webhook_events').orderBy('receivedAt', 'desc').limit(50).get();
+    return snapshot.docs.map((doc: { data: () => unknown }) => doc.data());
+  }
 }

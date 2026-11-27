@@ -52,4 +52,13 @@ export class AdminController {
       next(error);
     }
   }
+
+  public static async getLogs(_req: AuthenticatedRequest, res: Response, next: NextFunction): Promise<void> {
+    try {
+      const logs = await AdminService.getWebhookLogs();
+      res.status(200).json({ success: true, data: logs });
+    } catch (error) {
+      next(error);
+    }
+  }
 }
