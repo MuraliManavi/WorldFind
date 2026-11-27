@@ -2,6 +2,7 @@ import { Order, OrderStatus, PaymentMethod, PaymentStatus } from '../../models/O
 import { CheckoutService } from '../checkout/checkout.service';
 import { CartService } from '../cart/cart.service';
 import { RazorpayService } from '../payment/razorpay.service';
+import { NotificationService } from '../notification/notification.service';
 import { getFirestoreDb } from '../../config/firebase';
 import { BadRequestError, NotFoundError } from '../../utils/errors';
 import { logger } from '../../utils/logger';
@@ -95,6 +96,18 @@ export class OrderService {
 
     if (!params.items || params.items.length === 0) {
       await CartService.clearCart(userId);
+    }
+
+    // Push notification for order creation
+    try {
+      await NotificationService.createNotification(userId, {
+        title: 'Order Placed Successfully',
+        message: `Your order #${order.orderNumber} has been placed successfully and is being processed.`,
+        type: 'ORDER_CONFIRMED',
+        orderId: order.id,
+      });
+    } catch (notifErr) {
+      logger.warn('[OrderService] Failed to create notification for new order:', notifErr);
     }
 
     logger.info(`[OrderService] Order created: orderId=${orderId}, userId=${userId}, status=${orderStatus}, paymentStatus=${paymentStatus}`);

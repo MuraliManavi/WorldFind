@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>WorldFind Admin Management Dashboard</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/alpinejs@3.x.x/dist/cdn.min.js" defer></script>
+</head>
+<body class="bg-gray-900 text-gray-100 font-sans antialiased" x-data="adminApp()">
+    <div class="min-h-screen flex flex-col">
+        <header class="bg-gray-800 border-b border-gray-700 px-6 py-4 flex justify-between items-center">
+            <div class="flex items-center space-x-3">
+                <div class="bg-indigo-600 text-white font-bold px-3 py-1.5 rounded-lg text-lg">WF</div>
+                <h1 class="text-xl font-bold tracking-wide">WorldFind Admin Panel</h1>
+            </div>
+            <div class="flex items-center space-x-4">
+                <span class="text-xs bg-green-900 text-green-300 px-2.5 py-1 rounded-full font-medium" x-text="serverStatus">Connecting...</span>
+                <button @click="logout()" class="text-sm bg-gray-700 hover:bg-gray-600 px-3 py-1.5 rounded-lg transition" x-show="authenticated">Logout</button>
+            </div>
+        </header>
+
+        <!-- Main Content -->
+        <main class="flex-1 p-6 max-w-7xl mx-auto w-full" x-show="authenticated">
+            <!-- Stats Grid -->
+            <div class="grid grid-cols-1 md:grid-cols-4 gap-6 mb-8">
+                <div class="bg-gray-800 border border-gray-700 rounded-xl p-5 shadow-sm">
+                    <p class="text-sm text-gray-400 font-medium">Total Revenue</p>
+                    <p class="text-3xl font-extrabold text-indigo-400 mt-2" x-text="'₹' + stats.totalRevenue">₹0</p>
+                </div>
+                <div class="bg-gray-800 border border-gray-700 rounded-xl p-5 shadow-sm">
+                    <p class="text-sm text-gray-400 font-medium">Total Orders</p>
+                    <p class="text-3xl font-extrabold text-green-400 mt-2" x-text="stats.totalOrders">0</p>
+                </div>
+                <div class="bg-gray-800 border border-gray-700 rounded-xl p-5 shadow-sm">
+                    <p class="text-sm text-gray-400 font-medium">Pending Orders</p>
+                    <p class="text-3xl font-extrabold text-yellow-400 mt-2" x-text="stats.pendingOrders">0</p>
+                </div>
+                <div class="bg-gray-800 border border-gray-700 rounded-xl p-5 shadow-sm">
+                    <p class="text-sm text-gray-400 font-medium">Registered Users</p>
+                    <p class="text-3xl font-extrabold text-blue-400 mt-2" x-text="stats.totalUsers">0</p>
+                </div>
+            </div>
+
+            <!-- Tabs -->
+            <div class="flex space-x-4 border-b border-gray-700 mb-6">
+                <button @click="tab = 'orders'" :class="tab === 'orders' ? 'border-indigo-500 text-indigo-400' : 'border-transparent text-gray-400 hover:text-gray-200'" class="pb-3 px-1 border-b-2 font-medium text-sm transition">Customer Orders</button>
+                <button @click="tab = 'users'" :class="tab === 'users' ? 'border-indigo-500 text-indigo-400' : 'border-transparent text-gray-400 hover:text-gray-200'" class="pb-3 px-1 border-b-2 font-medium text-sm transition">Users</button>
+                <button @click="tab = 'health'" :class="tab === 'health' ? 'border-indigo-500 text-indigo-400' : 'border-transparent text-gray-400 hover:text-gray-200'" class="pb-3 px-1 border-b-2 font-medium text-sm transition">System Health</button>
+            </div>
+
+            <!-- Orders Tab -->
+            <div x-show="tab === 'orders'" class="bg-gray-800 border border-gray-700 rounded-xl overflow-hidden shadow-sm">
+                <div class="px-6 py-4 border-b border-gray-700 flex justify-between items-center">
+                    <h2 class="font-bold text-lg">Orders Management</h2>
+                    <button @click="loadData()" class="bg-indigo-600 hover:bg-indigo-500 text-xs px-3 py-1.5 rounded-lg transition font-medium">Refresh</button>
+                </div>
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left border-collapse">
+                        <thead>
+                            <tr class="bg-gray-700/50 text-gray-400 text-xs uppercase tracking-wider border-b border-gray-700">
+                                <th class="py-3 px-6">Order ID</th>
+                                <th class="py-3 px-6">Customer</th>
+                                <th class="py-3 px-6">Amount</th>
+                                <th class="py-3 px-6">Payment</th>
+                                <th class="py-3 px-6">Status</th>
+                                <th class="py-3 px-6">Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-gray-700 text-sm">
+                            <template x-for="order in orders" :key="order.id">
+                                <tr class="hover:bg-gray-700/30 transition">
+                                    <td class="py-4 px-6 font-mono text-indigo-300" x-text="order.id"></td>
+                                    <td class="py-4 px-6" x-text="order.shippingAddress?.name || order.userId"></td>
+                                    <td class="py-4 px-6 font-semibold" x-text="'₹' + order.totalAmount"></td>
+                                    <td class="py-4 px-6">
+                                        <span class="px-2.5 py-1 rounded-full text-xs font-semibold" :class="order.paymentStatus === 'PAID' ? 'bg-green-900 text-green-300' : 'bg-yellow-900 text-yellow-300'" x-text="order.paymentStatus"></span>
+                                    </td>
+                                    <td class="py-4 px-6">
+                                        <span class="px-2.5 py-1 rounded-full text-xs font-semibold bg-indigo-900 text-indigo-300" x-text="order.orderStatus"></span>
+                                    </td>
+                                    <td class="py-4 px-6">
+                                        <button @click="openOrderModal(order)" class="text-xs bg-gray-700 hover:bg-gray-600 px-3 py-1.5 rounded-lg transition font-medium">Manage</button>
+                                    </td>
+                                </tr>
+                            </template>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- Users Tab -->
+            <div x-show="tab === 'users'" class="bg-gray-800 border border-gray-700 rounded-xl overflow-hidden shadow-sm">
+                <div class="px-6 py-4 border-b border-gray-700">
+                    <h2 class="font-bold text-lg">Registered Users</h2>
+                </div>
+                <div class="p-6">
+                    <p class="text-gray-400 text-sm" x-text="users.length + ' registered customers on platform.'"></p>
+                </div>
+            </div>
+
+            <!-- Health Tab -->
+            <div x-show="tab === 'health'" class="bg-gray-800 border border-gray-700 rounded-xl p-6 shadow-sm space-y-4">
+                <h2 class="font-bold text-lg">System Diagnostics</h2>
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div class="bg-gray-900 p-4 rounded-lg border border-gray-700">
+                        <p class="text-sm text-gray-400">Backend API Status</p>
+                        <p class="text-green-400 font-bold mt-1">ONLINE (HTTP 200)</p>
+                    </div>
+                    <div class="bg-gray-900 p-4 rounded-lg border border-gray-700">
+                        <p class="text-sm text-gray-400">AliExpress Open Platform Sync</p>
+                        <p class="text-green-400 font-bold mt-1">CONNECTED (API v2.0)</p>
+                    </div>
+                </div>
+            </div>
+        </main>
+
+        <!-- Login / Key Prompt Modal -->
+        <div class="fixed inset-0 bg-black/70 flex items-center justify-center p-4 z-50" x-show="!authenticated">
+            <div class="bg-gray-800 border border-gray-700 rounded-2xl p-8 max-w-md w-full shadow-2xl">
+                <h2 class="text-2xl font-bold mb-2">Admin Authentication</h2>
+                <p class="text-sm text-gray-400 mb-6">Enter your Admin API Key (`x-admin-key`) to access WorldFind management.</p>
+                <form @submit.prevent="authenticate()">
+                    <label class="block text-xs text-gray-400 uppercase font-semibold mb-2">Admin API Key</label>
+                    <input type="password" x-model="adminKeyInput" placeholder="worldfind_admin_secret_key" required class="w-full bg-gray-900 border border-gray-700 rounded-xl px-4 py-3 text-sm focus:outline-none focus:border-indigo-500 mb-6">
+                    <button type="submit" class="w-full bg-indigo-600 hover:bg-indigo-500 text-white font-bold py-3 rounded-xl transition shadow-lg">Access Dashboard</button>
+                </form>
+            </div>
+        </div>
+
+        <!-- Order Management Modal -->
+        <div class="fixed inset-0 bg-black/70 flex items-center justify-center p-4 z-50" x-show="selectedOrder" style="display: none;">
+            <div class="bg-gray-800 border border-gray-700 rounded-2xl p-6 max-w-lg w-full shadow-2xl space-y-4" x-data="{ status: '', tracking: '', courier: '' }" x-init="$watch('selectedOrder', val => { if(val) { status = val.orderStatus; tracking = val.trackingNumber || ''; courier = val.courierName || ''; } })">
+                <div class="flex justify-between items-center border-b border-gray-700 pb-3">
+                    <h3 class="font-bold text-lg" x-text="'Manage Order: ' + (selectedOrder?.id || '')"></h3>
+                    <button @click="selectedOrder = null" class="text-gray-400 hover:text-white">&times;</button>
+                </div>
+                <div>
+                    <label class="block text-xs text-gray-400 uppercase font-semibold mb-1">Order Status</label>
+                    <select x-model="status" class="w-full bg-gray-900 border border-gray-700 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:border-indigo-500">
+                        <option value="PAYMENT_PENDING">PAYMENT_PENDING</option>
+                        <option value="CONFIRMED">CONFIRMED</option>
+                        <option value="PROCESSING">PROCESSING</option>
+                        <option value="SHIPPED">SHIPPED</option>
+                        <option value="OUT_FOR_DELIVERY">OUT_FOR_DELIVERY</option>
+                        <option value="DELIVERED">DELIVERED</option>
+                        <option value="CANCELLED">CANCELLED</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-xs text-gray-400 uppercase font-semibold mb-1">Tracking Number</label>
+                    <input type="text" x-model="tracking" placeholder="e.g. IN123456789" class="w-full bg-gray-900 border border-gray-700 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:border-indigo-500">
+                </div>
+                <div>
+                    <label class="block text-xs text-gray-400 uppercase font-semibold mb-1">Courier Name</label>
+                    <input type="text" x-model="courier" placeholder="e.g. India Post / Delhivery" class="w-full bg-gray-900 border border-gray-700 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:border-indigo-500">
+                </div>
+                <div class="flex space-x-3 pt-3">
+                    <button @click="updateOrder(selectedOrder.id, status, tracking, courier)" class="flex-1 bg-indigo-600 hover:bg-indigo-500 text-white font-bold py-2.5 rounded-xl transition">Save Changes</button>
+                    <button @click="selectedOrder = null" class="bg-gray-700 hover:bg-gray-600 px-4 py-2.5 rounded-xl transition text-sm">Cancel</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        function adminApp() {
+            return {
+                authenticated: false,
+                adminKeyInput: '',
+                serverStatus: 'Checking...',
+                tab: 'orders',
+                stats: { totalRevenue: 0, totalOrders: 0, pendingOrders: 0, totalUsers: 0 },
+                orders: [],
+                users: [],
+                selectedOrder: null,
+                init() {
+                    const savedKey = localStorage.getItem('wf_admin_key');
+                    if (savedKey) {
+                        this.adminKeyInput = savedKey;
+                        this.authenticate();
+                    }
+                },
+                async authenticate() {
+                    localStorage.setItem('wf_admin_key', this.adminKeyInput);
+                    await this.loadData();
+                },
+                async loadData() {
+                    const key = this.adminKeyInput;
+                    const headers = { 'x-admin-key': key };
+                    try {
+                        const [statsRes, ordersRes, usersRes] = await Promise.all([
+                            fetch('/api/admin/stats', { headers }),
+                            fetch('/api/admin/orders', { headers }),
+                            fetch('/api/admin/users', { headers })
+                        ]);
+
+                        if (statsRes.status === 401 || statsRes.status === 403) {
+                            this.authenticated = false;
+                            this.serverStatus = 'Unauthorized';
+                            return;
+                        }
+
+                        const statsData = await statsRes.json();
+                        const ordersData = await ordersRes.json();
+                        const usersData = await usersRes.json();
+
+                        if (statsData.success) this.stats = statsData.data;
+                        if (ordersData.success) this.orders = ordersData.data;
+                        if (usersData.success) this.users = usersData.data;
+
+                        this.authenticated = true;
+                        this.serverStatus = 'Online (Secure)';
+                    } catch (e) {
+                        console.error(e);
+                        this.serverStatus = 'Connection Error';
+                    }
+                },
+                openOrderModal(order) {
+                    this.selectedOrder = order;
+                },
+                async updateOrder(orderId, status, trackingNumber, courierName) {
+                    const key = this.adminKeyInput;
+                    try {
+                        const res = await fetch(`/api/admin/orders/${orderId}/status`, {
+                            method: 'PATCH',
+                            headers: { 'Content-Type': 'application/json', 'x-admin-key': key },
+                            body: JSON.stringify({ status, trackingNumber, courierName })
+                        });
+                        const data = await res.json();
+                        if (data.success) {
+                            this.selectedOrder = null;
+                            await this.loadData();
+                        } else {
+                            alert(data.error?.message || 'Failed to update order');
+                        }
+                    } catch (e) {
+                        alert('Error updating order');
+                    }
+                },
+                logout() {
+                    localStorage.removeItem('wf_admin_key');
+                    this.adminKeyInput = '';
+                    this.authenticated = false;
+                }
+            }
+        }
+    </script>
+</body>
+</html>

@@ -38,6 +38,7 @@ const envSchema = z.object({
 
   // Admin API Key for protected admin routes
   ADMIN_API_KEY: z.string().optional(),
+  ADMIN_EMAILS: z.string().optional(),
 
   // Razorpay Credentials
   RAZORPAY_KEY_ID: z.string().optional(),

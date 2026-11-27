@@ -12,6 +12,9 @@ import addressRoutes from './routes/address.routes';
 import checkoutRoutes from './routes/checkout.routes';
 import paymentRoutes from './routes/payment.routes';
 import orderRoutes from './routes/order.routes';
+import notificationRoutes from './routes/notification.routes';
+import adminRoutes from './routes/admin.routes';
+import adminWebRoutes from './routes/admin.web.routes';
 import { errorHandler, ExtendedRequest } from './middleware/error.middleware';
 import { apiRateLimiter } from './middleware/rateLimit.middleware';
 import { logger } from './utils/logger';
@@ -78,6 +81,7 @@ export const createApp = (): Express => {
 
   // Mount Routes
   app.use('/', healthRoutes);
+  app.use('/', adminWebRoutes);
   app.use('/api/aliexpress', aliexpressRoutes);
   app.use('/api', productRoutes);
   app.use('/api', cartRoutes);
@@ -86,6 +90,8 @@ export const createApp = (): Express => {
   app.use('/api', checkoutRoutes);
   app.use('/api', paymentRoutes);
   app.use('/api', orderRoutes);
+  app.use('/api', notificationRoutes);
+  app.use('/api', adminRoutes);
 
   // 404 Route Handler
   app.use((req: Request, _res: Response, next: NextFunction) => {
