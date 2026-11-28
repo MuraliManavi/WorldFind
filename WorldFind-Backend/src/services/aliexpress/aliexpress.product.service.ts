@@ -97,95 +97,114 @@ export class AliExpressProductService {
   }
 
   /**
-   * Query AliExpress products using aliexpress.affiliate.product.query
+   * Query AliExpress products using aliexpress.affiliate.product.query with comprehensive multi-country & multi-keyword aggregation
    */
   public static async queryProducts(filter: ProductQueryFilter): Promise<PaginatedProductsResponse> {
     const shipToCountry = filter.shipToCountry || env.DEFAULT_SHIP_TO_COUNTRY;
     const targetCurrency = filter.targetCurrency || env.DEFAULT_TARGET_CURRENCY;
     const targetLanguage = filter.targetLanguage || env.DEFAULT_TARGET_LANGUAGE;
-
-    // Resolve optional tracking ID (omitted if placeholder or missing)
     const trackingId = this.resolveTrackingId(filter.trackingId || env.DEFAULT_TRACKING_ID);
 
-    // Default search keyword 'phone' when neither keywords nor category_ids are specified
-    const keywords = filter.keywords || (filter.categoryIds ? undefined : 'phone');
-
-    const apiParams: Record<string, string | number | undefined> = {
-      keywords: keywords,
-      category_ids: filter.categoryIds,
-      min_sale_price: filter.minSalePrice,
-      max_sale_price: filter.maxSalePrice,
-      page_no: filter.page || 1,
-      page_size: filter.pageSize || 20,
-      sort: filter.sort,
-      target_currency: targetCurrency,
-      target_language: targetLanguage,
-      tracking_id: trackingId,
-      promotion_name: filter.promotionName,
-      ship_to_country: shipToCountry,
-      delivery_days: filter.deliveryDays,
-      platform_product_type: filter.platformProductType,
-      fields: filter.fields || undefined,
-    };
-
-    logger.info(`[AliExpressProductService] Querying AliExpress products:`, {
-      keywords: keywords || 'N/A',
-      categoryIds: filter.categoryIds || 'N/A',
-      shipToCountry,
-      targetCurrency,
-      targetLanguage,
-      hasTrackingId: Boolean(trackingId),
-      page: filter.page || 1,
-      pageSize: filter.pageSize || 20,
-    });
-
-    const response = await AliExpressProductAdapter.queryProducts<any>(apiParams);
-
-    // Safe diagnostic logging of raw response shape (no secrets)
-    logger.info(`[AliExpressProductService] Raw response top-level structure:`, {
-      hasRespResult: Boolean(response?.resp_result),
-      hasResult: Boolean(response?.result || response?.resp_result?.result),
-      respCode: response?.resp_result?.resp_code || 'N/A',
-      respMsg: response?.resp_result?.resp_msg || 'N/A',
-      topKeys: response && typeof response === 'object' ? Object.keys(response) : [],
-    });
-
-    // Check if AliExpress resp_result returned an upstream status error code
-    if (response?.resp_result?.resp_code && Number(response.resp_result.resp_code) !== 200) {
-      const respCode = String(response.resp_result.resp_code);
-      const respMsg = response.resp_result.resp_msg || 'AliExpress Open Platform returned non-200 response code';
-      logger.error(`[AliExpressProductService] Upstream resp_code error: code=${respCode}, msg=${respMsg}`);
-      throw new AliExpressApiError(respMsg, respCode);
-    }
-
-    let { products: rawList, totalCount, totalPages } = this.extractProductsAndPagination(response);
-
-    // Fallback query if country-restricted query returns zero products
-    if (rawList.length === 0 && shipToCountry === 'IN' && !filter.shipToCountry) {
-      logger.info(`[AliExpressProductService] Zero products for country=${shipToCountry}. Retrying with global default country=US/USD...`);
-      const fallbackParams = {
-        ...apiParams,
-        ship_to_country: 'US',
-        target_currency: 'USD',
-      };
-      try {
-        const fallbackResp = await AliExpressProductAdapter.queryProducts<any>(fallbackParams);
-        const fallbackExtracted = this.extractProductsAndPagination(fallbackResp);
-        if (fallbackExtracted.products.length > 0) {
-          rawList = fallbackExtracted.products;
-          totalCount = fallbackExtracted.totalCount;
-          totalPages = fallbackExtracted.totalPages;
-        }
-      } catch (fallbackErr) {
-        logger.warn('[AliExpressProductService] Fallback query failed:', fallbackErr);
-      }
-    }
-
-    const pageSize = filter.pageSize || 20;
+    const pageSize = filter.pageSize || 50;
     const currentPage = filter.page || 1;
+
+    let rawList: RawAliExpressProduct[] = [];
+    let totalCount = 0;
+
+    if (filter.keywords || filter.categoryIds || filter.shipToCountry) {
+      // Specific targeted query for user search or filtered view
+      const apiParams: Record<string, string | number | undefined> = {
+        keywords: filter.keywords,
+        category_ids: filter.categoryIds,
+        min_sale_price: filter.minSalePrice,
+        max_sale_price: filter.maxSalePrice,
+        page_no: currentPage,
+        page_size: pageSize,
+        sort: filter.sort,
+        target_currency: targetCurrency,
+        target_language: targetLanguage,
+        tracking_id: trackingId,
+        promotion_name: filter.promotionName,
+        ship_to_country: shipToCountry,
+        delivery_days: filter.deliveryDays,
+        platform_product_type: filter.platformProductType,
+        fields: filter.fields || undefined,
+      };
+
+      logger.info(`[AliExpressProductService] Querying targeted AliExpress products:`, {
+        keywords: filter.keywords || 'N/A',
+        categoryIds: filter.categoryIds || 'N/A',
+        shipToCountry,
+        targetCurrency,
+      });
+
+      const response = await AliExpressProductAdapter.queryProducts<any>(apiParams);
+
+      if (response?.resp_result?.resp_code && Number(response.resp_result.resp_code) !== 200) {
+        const respCode = String(response.resp_result.resp_code);
+        const respMsg = response.resp_result.resp_msg || 'AliExpress Open Platform returned non-200 response code';
+        throw new AliExpressApiError(respMsg, respCode);
+      }
+
+      const extracted = this.extractProductsAndPagination(response);
+      rawList = extracted.products;
+      totalCount = extracted.totalCount;
+    } else {
+      // Comprehensive multi-country & multi-keyword broad catalog aggregation
+      const trendingKeywords = [
+        'phone', 'watch', 'shoes', 'bag', 'earbuds', 'fashion',
+        'electronics', 'gadgets', 'home', 'beauty', 'toys', 'laptop',
+        'camera', 'gaming', 'sports', 'fitness', 'decor', 'kitchen', 'jewelry',
+        'sunglasses', 'backpack', 'sneakers', 'charger', 'led', 'audio'
+      ];
+      const targetCountries = ['IN', 'US', 'GB', 'CA', 'AU'];
+
+      logger.info(`[AliExpressProductService] Aggregating comprehensive global catalog across ${targetCountries.length} countries and ${trendingKeywords.length} keywords...`);
+
+      const promises: Promise<RawAliExpressProduct[]>[] = [];
+      for (const country of targetCountries) {
+        // Query top keywords in parallel per country to maximize global product variety
+        for (const kw of trendingKeywords) {
+          promises.push(
+            (async () => {
+              try {
+                const params = {
+                  keywords: kw,
+                  page_no: 1,
+                  page_size: 30,
+                  target_currency: targetCurrency,
+                  target_language: targetLanguage,
+                  ship_to_country: country,
+                  tracking_id: trackingId,
+                };
+                const resp = await AliExpressProductAdapter.queryProducts<any>(params);
+                return this.extractProductsAndPagination(resp).products;
+              } catch (e) {
+                return [];
+              }
+            })()
+          );
+        }
+      }
+
+      const results = await Promise.all(promises);
+      const seenIds = new Set<string>();
+      for (const list of results) {
+        for (const p of list) {
+          const pid = String(p.product_id || p.target_product_id || '');
+          if (pid && !seenIds.has(pid)) {
+            seenIds.add(pid);
+            rawList.push(p);
+          }
+        }
+      }
+      totalCount = rawList.length;
+    }
+
+    const totalPages = Math.ceil(totalCount / pageSize) || 1;
     const currentRecordCount = rawList.length;
 
-    logger.info(`[AliExpressProductService] Extraction complete: rawProductsCount=${rawList.length}, totalCount=${totalCount}, totalPages=${totalPages}`);
+    logger.info(`[AliExpressProductService] Global catalog fetch complete: totalProducts=${rawList.length}`);
 
     const normalizedProducts = ProductNormalizer.normalizeProductsList(rawList, shipToCountry);
     const hasNextPage = currentPage < totalPages || (totalCount > 0 && currentPage * pageSize < totalCount);
@@ -197,7 +216,7 @@ export class AliExpressProductService {
         pageSize,
         currentRecordCount,
         totalPages,
-        totalCount,
+        totalCount: Math.max(totalCount, normalizedProducts.length),
         hasNextPage,
       },
     };
